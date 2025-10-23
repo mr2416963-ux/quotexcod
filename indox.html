@@ -1,0 +1,346 @@
+// =============================
+// License Verification Overlay (Realtime Block/Delete Detection)
+// Verified হলে যতবার রান করুন, ফর্ম আসবে না
+// License ব্লক বা ডিলিট হলে ফর্ম সাথে সাথে চলে আসবে
+// =============================
+(async function() {
+  // LocalStorage Keys
+  const VERIFIED_KEY = "licenseVerified";
+  const DEVICE_KEY = "deviceId";
+  const LICENSE_ID_KEY = "licenseId";
+
+  // --- Load Firebase Scripts ---
+  async function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  await loadScript('https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js');
+  await loadScript('https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js');
+
+  // --- Firebase Config ---
+  const firebaseConfig = {
+    apiKey: "AIzaSy8m3iuH0de6K31q58DlDcm4RFsJfNTt0Y",
+    authDomain: "xsiam-8cd91.firebaseapp.com",
+    databaseURL: "https://xsiam-8cd91-default-rtdb.firebaseio.com",
+    projectId: "xsiam-8cd91",
+    storageBucket: "xsiam-8cd91.appspot.com",
+    messagingSenderId: "20529006593",
+    appId: "1:20529006593:web:xxxxx"
+  };
+  if (!window.firebase?.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+  const db = firebase.database();
+
+  // --- DeviceId Helper ---
+  function getDeviceId() {
+    let deviceId = localStorage.getItem(DEVICE_KEY);
+    if (!deviceId) {
+      deviceId = 'device-' + Math.random().toString(36).substr(2, 16);
+      localStorage.setItem(DEVICE_KEY, deviceId);
+    }
+    return deviceId;
+  }
+
+  // --- Overlay UI ---
+  function showOverlay() {
+    if (document.getElementById('license-overlay-box')) return; // Already exists
+
+    const overlay = document.createElement('div');
+    overlay.id = 'license-overlay-box';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100vw';
+    overlay.style.height = '100vh';
+    overlay.style.zIndex = '99999999';
+    overlay.style.background = 'rgba(15,23,42, 0.75)';
+    overlay.style.display = 'flex';
+    overlay.style.justifyContent = 'center';
+    overlay.style.alignItems = 'center';
+    overlay.style.backdropFilter = 'blur(2px)';
+
+    // --- Form Box ---
+    const formBox = document.createElement('div');
+    formBox.style.background = 'rgba(30,41,59,0.97)';
+    formBox.style.padding = '40px';
+    formBox.style.borderRadius = '20px';
+    formBox.style.width = '100%';
+    formBox.style.maxWidth = '400px';
+    formBox.style.textAlign = 'center';
+    formBox.style.boxShadow = '0 0 20px rgba(0,0,0,0.5)';
+    formBox.style.position = 'relative';
+    formBox.style.transition = 'opacity 1s ease, transform 1s ease';
+
+    const h2 = document.createElement('h2');
+    h2.textContent = 'License Verification';
+    h2.style.color = '#38bdf8';
+    h2.style.marginBottom = '30px';
+    formBox.appendChild(h2);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = 'Enter Your License Key';
+    input.id = 'licenseKey';
+    input.style.padding = '15px';
+    input.style.margin = '15px 0';
+    input.style.borderRadius = '12px';
+    input.style.border = '2px solid #475569';
+    input.style.width = '100%';
+    input.style.background = '#1e293b';
+    input.style.color = 'white';
+    input.style.fontSize = '16px';
+    input.style.transition = 'all 0.3s ease';
+    formBox.appendChild(input);
+
+    // --- Buttons Container ---
+    const btnGroup = document.createElement('div');
+    btnGroup.style.display = 'flex';
+    btnGroup.style.flexDirection = 'column';
+    btnGroup.style.gap = '12px';
+    btnGroup.style.marginTop = '16px';
+
+    // --- Button Style Helper ---
+    function makeBtn({text, bg, color, border, onClick}) {
+      const btn = document.createElement('button');
+      btn.textContent = text;
+      btn.style.padding = '14px 0';
+      btn.style.borderRadius = '10px';
+      btn.style.border = border || '1.5px solid #334155';
+      btn.style.background = bg;
+      btn.style.color = color;
+      btn.style.fontWeight = '600';
+      btn.style.cursor = 'pointer';
+      btn.style.width = '100%';
+      btn.style.fontSize = '15px';
+      btn.style.letterSpacing = '.2px';
+      btn.style.transition = 'all 0.2s';
+      btn.onmouseover = function() {
+        btn.style.filter = 'brightness(0.96)';
+        btn.style.boxShadow = '0 2px 12px #0ea5e922';
+      };
+      btn.onmouseout = function() {
+        btn.style.filter = '';
+        btn.style.boxShadow = '';
+      };
+      if (onClick) btn.onclick = onClick;
+      return btn;
+    }
+
+    // --- Verify Button ---
+    const button = makeBtn({
+      text: 'Verify License',
+      bg: '#38bdf8',
+      color: '#0f172a',
+      border: 'none'
+    });
+
+    // --- Developer TikTok ID Button ---
+    const tiktokBtn = makeBtn({
+      text: 'Developer TikTok ID',
+      bg: '#fff',
+      color: '#0f172a',
+      border: '1.5px solid #38bdf8',
+      onClick: () => window.open('https://www.tiktok.com/@your_tiktok_id', '_blank')
+    });
+
+    // --- Developer Telegram Channel Button ---
+    const tgChannelBtn = makeBtn({
+      text: 'Developer Telegram Channel',
+      bg: '#229ED9',
+      color: '#fff',
+      border: 'none',
+      onClick: () => window.open('https://t.me/your_channel', '_blank')
+    });
+
+    // --- Developer Telegram ID Button ---
+    const tgIdBtn = makeBtn({
+      text: 'Developer Telegram ID',
+      bg: '#0088cc',
+      color: '#fff',
+      border: 'none',
+      onClick: () => window.open('https://t.me/your_telegram_id', '_blank')
+    });
+
+    btnGroup.appendChild(button);
+    btnGroup.appendChild(tiktokBtn);
+    btnGroup.appendChild(tgChannelBtn);
+    btnGroup.appendChild(tgIdBtn);
+    formBox.appendChild(btnGroup);
+
+    // --- Message Div ---
+    const messageDiv = document.createElement('div');
+    messageDiv.id = 'message';
+    messageDiv.style.marginTop = '20px';
+    messageDiv.style.fontWeight = 'bold';
+    messageDiv.style.fontSize = '16px';
+    messageDiv.style.display = 'flex';
+    messageDiv.style.justifyContent = 'center';
+    messageDiv.style.alignItems = 'center';
+    messageDiv.style.gap = '10px';
+    formBox.appendChild(messageDiv);
+
+    overlay.appendChild(formBox);
+    document.body.appendChild(overlay);
+
+    // --- Tick Animation CSS ---
+    const style = document.createElement('style');
+    style.textContent = `
+      #license-overlay-box input:focus { outline: 2px solid #38bdf8; }
+      .tick {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        border: 2px solid #4ade80;
+        display: inline-block;
+        position: relative;
+        opacity: 0;
+        transform: scale(0);
+        animation: tickScale 0.5s forwards 0.2s;
+      }
+      .tick::after {
+        content: '';
+        position: absolute;
+        left: 6px;
+        top: 10px;
+        width: 6px;
+        height: 12px;
+        border-right: 2px solid #4ade80;
+        border-bottom: 2px solid #4ade80;
+        transform: rotate(45deg) scale(0);
+        transform-origin: bottom left;
+        animation: tickDraw 0.5s ease forwards 0.7s;
+      }
+      @keyframes tickScale {
+        0% { transform: scale(0); opacity: 0; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes tickDraw {
+        0% { transform: rotate(45deg) scale(0); opacity: 0; }
+        100% { transform: rotate(45deg) scale(1); opacity: 1; }
+      }
+      #license-overlay-box button:active {
+        transform: scale(0.98);
+      }
+    `;
+    document.head.appendChild(style);
+
+    // --- License Verification ---
+    button.addEventListener('click', async () => {
+      const key = input.value.trim();
+      messageDiv.innerHTML = '';
+      if (!key) {
+        showMessage("Please enter a license key!", "error");
+        return;
+      }
+      try {
+        const snapshot = await db.ref("licenses").once("value");
+        let found = false, verifiedLicenseId = null;
+        snapshot.forEach(childSnap => {
+          const data = childSnap.val();
+          const id = childSnap.key;
+          if (data.licenseKey === key) {
+            found = true;
+            const deviceId = getDeviceId();
+            const devices = data.devices || [];
+            if (data.status === "blocked") {
+              showMessage("This license is blocked!", "error");
+              localStorage.removeItem(VERIFIED_KEY);
+              localStorage.removeItem(LICENSE_ID_KEY);
+              return;
+            }
+            if (!devices.includes(deviceId)) {
+              if (devices.length >= data.deviceLimit) {
+                showMessage("Device limit exceeded!", "error");
+                return;
+              }
+              devices.push(deviceId);
+              const activeDevices = devices.length;
+              db.ref("licenses/" + id).update({ devices, activeDevices });
+            }
+            showMessage("License Verified!", "success", true);
+            localStorage.setItem(VERIFIED_KEY, "true");
+            localStorage.setItem(LICENSE_ID_KEY, id);
+            verifiedLicenseId = id;
+            setTimeout(() => {
+              overlay.style.opacity = '0';
+              overlay.style.transform = 'translateY(-100px)';
+              overlay.style.transition = 'opacity 0.8s, transform 0.8s';
+              setTimeout(() => {
+                overlay.remove();
+              }, 800);
+            }, 1000);
+          }
+        });
+        if (!found) {
+          showMessage("License key not found!", "error");
+          localStorage.removeItem(VERIFIED_KEY);
+          localStorage.removeItem(LICENSE_ID_KEY);
+        }
+      } catch (err) {
+        console.error(err);
+        showMessage("Error verifying license!", "error");
+      }
+    });
+
+    function showMessage(msg, type, tick=false) {
+      messageDiv.className = `message ${type}`;
+      messageDiv.style.color = type === 'success' ? '#4ade80' : '#f87171';
+      if(tick && type === 'success'){
+        const tickEl = document.createElement('span');
+        tickEl.className = 'tick';
+        messageDiv.innerHTML = msg;
+        messageDiv.prepend(tickEl);
+      } else {
+        messageDiv.textContent = msg;
+      }
+    }
+  }
+
+  // --- Real-time Listener to detect block/delete ---
+  function listenLicenseRealtime() {
+    // If not verified, no need to set listener
+    if (localStorage.getItem(VERIFIED_KEY) !== "true") return;
+
+    const licenseId = localStorage.getItem(LICENSE_ID_KEY);
+    if (!licenseId) return;
+
+    const deviceId = getDeviceId();
+    const ref = db.ref("licenses/" + licenseId);
+
+    // Listen for value change (detect block/delete)
+    ref.on("value", snap => {
+      const val = snap.val();
+      // License deleted OR blocked OR device removed from list
+      if (
+        !val ||
+        val.status === "blocked" ||
+        !(Array.isArray(val.devices) && val.devices.includes(deviceId))
+      ) {
+        // Remove flags and show overlay again
+        localStorage.removeItem(VERIFIED_KEY);
+        localStorage.removeItem(LICENSE_ID_KEY);
+        showOverlay();
+      }
+    });
+  }
+
+  // --- Main Logic ---
+  async function main() {
+    // If already verified, check real-time
+    if (localStorage.getItem(VERIFIED_KEY) === "true") {
+      listenLicenseRealtime();
+      // Do not show overlay now (wait for block/delete)
+      return;
+    }
+    showOverlay();
+  }
+
+  main();
+
+})();
